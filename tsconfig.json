@@ -5,7 +5,14 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@windy/*": [
+        "./node_modules/@windycom/plugin-devtools/types/*",
+        "./node_modules/@windycom/plugin-devtools/types/client/*"
+      ]
+    }
   },
   "include": ["src/**/*", "types/**/*", "tests/**/*"]
 }
