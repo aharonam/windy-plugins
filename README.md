@@ -61,13 +61,29 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 
 ```
 .
-├── README.md                          # This file
-└── docs/
-    └── EpicLight_Windy_Plugin_PRD.md  # Full product requirements document
+├── plugin.json                 # Windy plugin manifest
+├── esbuild.config.mjs          # Bundles src/plugin.svelte → dist/plugin.js
+├── src/
+│   ├── plugin.svelte           # Plugin entry (Windy lifecycle hooks)
+│   ├── core/                   # Pure, tested domain logic (no Windy/DOM imports)
+│   │   ├── ephemeris/          # Sun/moon events, golden/blue hour, azimuths (F-002)
+│   │   ├── clouds/             # Cloud layer interpretation + labels (F-003)
+│   │   ├── fog/                # Fog/inversion probability (F-004)
+│   │   ├── score/              # Epic Score engine + shot-type presets (F-005, F-008)
+│   │   └── night/              # Night-sky score stub (F-009, v1.1)
+│   ├── data/                   # Adapters: Windy fields, KP feed, favorites storage
+│   ├── ui/                     # Svelte panel components (F-001…F-006)
+│   └── overlays/               # Map overlay stubs (F-010, F-012, v2.0)
+├── types/windy.d.ts            # Ambient Windy plugin API types
+├── tests/                      # Vitest unit tests for src/core + storage
+└── docs/                       # PRD, design specs, implementation plans
 ```
 
 ---
 
 ## Status
 
-This project is in the **draft / planning** stage. The full PRD lives in [`docs/EpicLight_Windy_Plugin_PRD.md`](docs/EpicLight_Windy_Plugin_PRD.md).
+The project is **scaffolded**: build toolchain, tested core modules (ephemeris,
+clouds, fog, Epic Score), adapter stubs, and UI skeletons are in place. Next up
+is the Windy API spike (PRD §8 open questions), then v1.0 feature implementation.
+Run `npm install && npm run build && npm test` to verify the scaffold.

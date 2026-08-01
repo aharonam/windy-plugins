@@ -1,0 +1,11 @@
+{
+  "name": "windy-plugin-epiclight",
+  "version": "0.1.0",
+  "title": "EpicLight",
+  "description": "Photographer-oriented light forecast: Epic Score, golden/blue hour timeline, cloud layers, fog and inversion probability.",
+  "author": "EpicLight",
+  "repository": "",
+  "desktopUI": "rhpane",
+  "mobileUI": "fullscreen",
+  "routerPath": "/epiclight"
+}
