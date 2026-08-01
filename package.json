@@ -1,0 +1,26 @@
+{
+  "name": "windy-plugin-epiclight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "EpicLight — a Windy plugin that turns weather data into photographer-friendly answers.",
+  "scripts": {
+    "dev": "node esbuild.config.mjs --watch",
+    "build": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@tsconfig/svelte": "^5.0.8",
+    "@types/suncalc": "^1.9.2",
+    "esbuild": "^0.28.1",
+    "esbuild-svelte": "^0.9.5",
+    "svelte": "^4.2.20",
+    "svelte-preprocess": "^5.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "suncalc": "^2.0.1"
+  }
+}
