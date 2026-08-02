@@ -67,10 +67,11 @@ contract against the spike findings.
 
 - Map loader payload fields → `PointForecastSample` (5 days, hourly or best available).
 - Null-mapping for missing fields (drives "— / Not available from this model" states).
-- Model selection: use the model the user has active in Windy (spike 1.3 tells us how);
-  document behavior when a model lacks coverage for the clicked region.
-- Rate-limit discipline: cache per (lat,lon,model,run) — the panel re-queries on every
-  click and scrub; stay well under 3 req/s.
+- ~~Model selection: use the model the user has active in Windy~~ **Superseded by spike**
+  (see spike report §2): prefer iconEu inside its Europe bbox, else gfs; one gfs fallback.
+  The Point Forecast API has no ECMWF, so the UI-selected model can't be honored.
+- Rate-limit discipline: cache per (lat,lon rounded to 2dp, model) with 30-min TTL —
+  the panel re-queries on every click and scrub; stay well under 3 req/s.
 - Tests: fixture payloads from the spike (saved JSON) → adapter unit tests in Vitest.
   No live network in tests.
 
