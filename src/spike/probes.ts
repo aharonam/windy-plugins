@@ -541,3 +541,92 @@ export const runProbeA2 = async (): Promise<string> => {
     console.log(`[spike probe A2] report:\n${report}`);
     return report;
 };
+
+// ---------------------------------------------------------------------------
+// Probe D — Point Forecast API v2 with a real key (task 1.2, final round)
+// ---------------------------------------------------------------------------
+
+/**
+ * Round 3: the historical plugin-data-loader module is gone from the client,
+ * but the Point Forecast API it wrapped is alive and documented at
+ * https://api.windy.com/point-forecast/docs. This probe calls it directly with
+ * a user-provisioned key (typed into the probe UI, never logged or persisted)
+ * to confirm CORS from windy.com and capture a real payload sample for the
+ * Phase 2 adapter fixtures.
+ */
+const POINT_FORECAST_URL = 'https://api.windy.com/api/point-forecast/v2';
+const PROBE_D_PARAMETERS = [
+    'temp',
+    'dewpoint',
+    'rh',
+    'lclouds',
+    'mclouds',
+    'hclouds',
+    'wind',
+    'windGust',
+    'precip',
+    'ptype',
+    'cape',
+    'visibility',
+    'cbase',
+    'pressure',
+] as const;
+
+export const runProbeD = async (apiKey: string): Promise<string> => {
+    const log: string[] = [
+        `PROBE D — Point Forecast API v2 @ ${new Date().toISOString()}`,
+        `POST ${POINT_FORECAST_URL}`,
+        `key: ${apiKey ? `[provided, ${apiKey.length} chars — not logged]` : '[MISSING]'}`,
+    ];
+    if (!apiKey.trim()) {
+        log.push('✗ no API key provided. Provision one at https://api.windy.com (Point Forecast API).');
+        return log.join('\n');
+    }
+    for (const model of ['gfs', 'iconEu'] as const) {
+        log.push('', `-- model: ${model} --`);
+        try {
+            const res = await fetch(POINT_FORECAST_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...PROBE_POINT,
+                    model,
+                    parameters: [...PROBE_D_PARAMETERS],
+                    levels: ['surface'],
+                    key: apiKey.trim(),
+                }),
+            });
+            log.push(`HTTP status: ${res.status} ${res.statusText} (ok: ${res.ok})`);
+            const text = await res.text();
+            if (!res.ok) {
+                log.push(`error body (first 300 chars): ${text.slice(0, 300)}`);
+                continue;
+            }
+            log.push('CORS: fetch resolved → api.windy.com allows cross-origin reads from windy.com');
+            let payload: unknown;
+            try {
+                payload = JSON.parse(text);
+            } catch {
+                log.push(`✗ non-JSON body (first 300 chars): ${text.slice(0, 300)}`);
+                continue;
+            }
+            console.log(`[spike probe D] ${model} FULL payload:`, payload);
+            const keys = Object.keys(payload as Record<string, unknown>);
+            log.push(`response keys (${keys.length}): ${keys.join(', ')}`);
+            const ts = (payload as { ts?: number[] }).ts;
+            if (Array.isArray(ts)) {
+                log.push(
+                    `timesteps: ${ts.length} (${new Date(ts[0]).toISOString()} → ${new Date(ts[ts.length - 1]).toISOString()})`,
+                );
+            }
+            log.push('payload dump (truncated; FULL object in console):');
+            log.push(safeStringify(payload));
+        } catch (err) {
+            log.push(`✗ ${model} fetch threw (likely CORS block or network failure):`);
+            log.push(errText(err));
+        }
+    }
+    const report = log.join('\n');
+    console.log(`[spike probe D] report:\n${report}`);
+    return report;
+};

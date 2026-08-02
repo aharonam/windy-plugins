@@ -47,22 +47,44 @@
         <pre class="spike-output">{outputC}</pre>
     </div>
 
+    <div class="spike-probe">
+        <h4>Probe D — Point Forecast API v2 (needs API key)</h4>
+        <p class="spike-desc">
+            POSTs to api.windy.com/api/point-forecast/v2 for gfs + iconEu with the full EpicLight
+            parameter set. Paste a Point Forecast API key (provision at api.windy.com). The key is
+            held in component state only — never logged, stored, or included in copy-all output.
+        </p>
+        <input
+            type="password"
+            placeholder="Point Forecast API key"
+            bind:value={apiKey}
+            autocomplete="off"
+        />
+        <button type="button" on:click={runD} disabled={busyD}>
+            {busyD ? 'Fetching…' : 'Run probe D (gfs + iconEu)'}
+        </button>
+        <pre class="spike-output">{outputD}</pre>
+    </div>
+
     <button type="button" class="spike-copy" on:click={copyAll}>Copy all results</button>
     <span class="spike-copy-status">{copyStatus}</span>
 </section>
 
 <script lang="ts">
-    import { runProbeA, runProbeA2, runProbeB, runProbeC, runProbeStoreTimestamp } from './probes';
+    import { runProbeA, runProbeA2, runProbeB, runProbeC, runProbeD, runProbeStoreTimestamp } from './probes';
 
     let outputA = 'not run yet';
     let outputA2 = 'not run yet';
     let outputB = 'not run yet';
     let outputB3 = 'not run yet';
     let outputC = 'not run yet';
+    let outputD = 'not run yet';
     let busyA = false;
     let busyA2 = false;
     let busyB3 = false;
     let busyC = false;
+    let busyD = false;
+    let apiKey = '';
     let copyStatus = '';
 
     // Probes are already failure-safe; this is a last-resort net so the
@@ -106,6 +128,13 @@
         busyC = false;
     };
 
+    const runD = async () => {
+        busyD = true;
+        outputD = 'running…';
+        outputD = await guard(() => runProbeD(apiKey));
+        busyD = false;
+    };
+
     const copyAll = async () => {
         const all = [
             '=== EpicLight spike probes (Phase 1, tasks 1.2–1.4) ===',
@@ -124,6 +153,9 @@
             '',
             '--- PROBE C (task 1.4) ---',
             outputC,
+            '',
+            '--- PROBE D (Point Forecast API v2) ---',
+            outputD,
         ].join('\n');
         try {
             await navigator.clipboard.writeText(all);
