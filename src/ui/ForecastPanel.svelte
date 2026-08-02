@@ -1,20 +1,22 @@
 <script lang="ts">
-  import { panelState, retry } from './panel-store';
+  import { panelState, retry, type SelectedPoint } from './panel-store';
   import { summarizeDay, type ForecastDay } from '../core/forecast';
   import type { PointForecastSample } from '../data/windy-adapter';
+  import { fmtTimeUTC } from './format';
 
   // Phase 3 keeps child skeletons (LightTimeline/ScoreBadge/FavoritesList)
   // out of the data view; they get wired in their own phases.
 
-  // Times are shown in UTC for now; point-local timezone lands in Phase 4.
-  const fmtTime = (d: Date) => `${d.toISOString().slice(11, 16)} UTC`;
   const fmtDate = (d: Date) =>
     d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  const fmtPoint = (p: SelectedPoint) =>
+    `${Math.abs(p.lat).toFixed(2)}° ${p.lat >= 0 ? 'N' : 'S'}, ${Math.abs(p.lon).toFixed(2)}° ${p.lon >= 0 ? 'E' : 'W'}`;
 
   const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`);
 
   function stepTitle(s: PointForecastSample): string {
-    return `${fmtTime(s.time)} — low ${pct(s.cloudLayers.low)}, mid ${pct(s.cloudLayers.mid)}, high ${pct(s.cloudLayers.high)}`;
+    return `${fmtTimeUTC(s.time)} — low ${pct(s.cloudLayers.low)}, mid ${pct(s.cloudLayers.mid)}, high ${pct(s.cloudLayers.high)}`;
   }
 
   // One stacked mini-bar per 3h step: low/mid/high each get up to a third of
@@ -26,42 +28,48 @@
   }
 </script>
 
+<!-- Every class is el-* prefixed: Windy's global stylesheet is unscoped, and
+     generic names (.legend, .error, .step…) collide with its own rules. -->
 <section class="epiclight-panel">
-  <header>
-    <h2>EpicLight</h2>
-  </header>
-
   {#if $panelState.status === 'idle'}
-    <p class="prompt">Click a point on the map to get its 5-day photo forecast.</p>
+    <p class="el-prompt">Click a point on the map to get its 5-day photo forecast.</p>
   {:else if $panelState.status === 'loading'}
-    <div class="skeleton" aria-busy="true">
-      <div class="sk-line sk-title"></div>
-      <div class="sk-card"></div>
-      <div class="sk-card"></div>
-      <div class="sk-card"></div>
+    <div class="el-skeleton" aria-busy="true">
+      <div class="el-sk-line el-sk-title"></div>
+      <div class="el-sk-card"></div>
+      <div class="el-sk-card"></div>
+      <div class="el-sk-card"></div>
     </div>
   {:else if $panelState.status === 'error'}
-    <div class="error">
+    <div class="el-error">
       <p>Forecast data unavailable for this area — try again shortly</p>
       <button type="button" on:click={retry}>Retry</button>
     </div>
   {:else}
-    <p class="model">Model: {$panelState.model === 'iconEu' ? 'ICON-EU' : 'GFS'}</p>
+    <p class="el-meta">
+      {$panelState.model === 'iconEu' ? 'ICON-EU' : 'GFS'} · {fmtPoint($panelState.point)}
+    </p>
+    <div class="el-legend" aria-hidden="true">
+      <span class="el-key"><span class="el-sw el-low"></span>Low</span>
+      <span class="el-key"><span class="el-sw el-mid"></span>Mid</span>
+      <span class="el-key"><span class="el-sw el-high"></span>High</span>
+      cloud per 3h step
+    </div>
     {#each $panelState.days as day (day.date.toISOString())}
-      <article class="day-card">
+      <article class="el-day-card">
         <h3>{fmtDate(day.date)}</h3>
         {#if day.sunrise && day.sunset}
-          <p class="sun">Sunrise {fmtTime(day.sunrise)} · Sunset {fmtTime(day.sunset)}</p>
+          <p class="el-sun">Sunrise {fmtTimeUTC(day.sunrise)} · Sunset {fmtTimeUTC(day.sunset)}</p>
         {:else}
-          <p class="sun polar">No sunset on this date</p>
+          <p class="el-sun el-polar">No sunset on this date</p>
         {/if}
-        <p class="summary">{summary(day)}</p>
-        <div class="cloud-strip" aria-label="Cloud cover per 3-hour step (low/mid/high)">
+        <p class="el-summary">{summary(day)}</p>
+        <div class="el-cloud-strip" aria-label="Cloud cover per 3-hour step (low/mid/high)">
           {#each day.samples as s (s.time.toISOString())}
-            <div class="step" title={stepTitle(s)}>
-              <div class="seg high" style:height={seg(s.cloudLayers.high)}></div>
-              <div class="seg mid" style:height={seg(s.cloudLayers.mid)}></div>
-              <div class="seg low" style:height={seg(s.cloudLayers.low)}></div>
+            <div class="el-step" title={stepTitle(s)}>
+              <div class="el-seg el-high" style:height={seg(s.cloudLayers.high)}></div>
+              <div class="el-seg el-mid" style:height={seg(s.cloudLayers.mid)}></div>
+              <div class="el-seg el-low" style:height={seg(s.cloudLayers.low)}></div>
             </div>
           {/each}
         </div>
@@ -71,100 +79,145 @@
 </section>
 
 <style>
+  /* Windy's rhpane is a dark translucent surface: all neutrals are rgba
+     whites so the panel adapts to the exact pane tone behind it. The amber
+     h3 color is inherited from Windy's own pane styles on purpose. */
   .epiclight-panel {
     padding: 12px;
     font-family: system-ui, sans-serif;
     font-size: 13px;
-    color: #333;
+    color: #e6e8ea;
   }
-  h2 {
-    margin: 0 0 8px;
-    font-size: 15px;
+  .el-prompt {
+    color: #a9b0b8;
   }
-  .prompt {
-    color: #666;
-  }
-  .model {
-    margin: 0 0 8px;
+  .el-meta {
+    margin: 0 0 4px;
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #888;
+    color: #a9b0b8;
   }
-  .day-card {
-    border: 1px solid #e0e0e0;
+  .el-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 11px;
+    color: #a9b0b8;
+  }
+  .el-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .el-sw {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+  .el-sw.el-low {
+    background: #6b9bd0;
+  }
+  .el-sw.el-mid {
+    background: #a4c2dc;
+  }
+  .el-sw.el-high {
+    background: #d7e5f2;
+  }
+  .el-day-card {
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
     padding: 8px 10px;
     margin-bottom: 8px;
   }
-  .day-card h3 {
+  .el-day-card h3 {
     margin: 0 0 4px;
     font-size: 13px;
   }
-  .sun {
+  .el-sun {
     margin: 0 0 4px;
     font-size: 12px;
-    color: #555;
+    color: #b7bdc4;
   }
-  .polar {
+  .el-polar {
     font-style: italic;
   }
-  .summary {
+  .el-summary {
     margin: 0 0 6px;
     font-size: 12px;
+    color: #dde1e5;
   }
-  .cloud-strip {
+  .el-cloud-strip {
     display: flex;
     gap: 2px;
     align-items: flex-end;
     height: 30px;
   }
-  .step {
+  .el-step {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     width: 12px;
     height: 100%;
-    background: #f4f7fb;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 2px;
     overflow: hidden;
+    box-sizing: border-box;
   }
-  .seg {
+  .el-seg {
     width: 100%;
   }
-  .seg.low {
-    background: #5b7fa6;
+  .el-seg.el-low {
+    background: #6b9bd0;
   }
-  .seg.mid {
-    background: #9db8d2;
+  .el-seg.el-mid {
+    background: #a4c2dc;
   }
-  .seg.high {
-    background: #d4e2f0;
+  .el-seg.el-high {
+    background: #d7e5f2;
   }
-  .error p {
+  .el-error p {
     margin: 0 0 8px;
-    color: #8a4b00;
+    color: #f0b47e;
   }
-  .error button {
+  .el-error button {
     padding: 4px 14px;
-    border: 1px solid #bbb;
+    border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 4px;
-    background: #fff;
+    background: transparent;
+    color: #e6e8ea;
     cursor: pointer;
   }
-  .skeleton .sk-line,
-  .skeleton .sk-card {
-    background: linear-gradient(90deg, #eee 25%, #f7f7f7 50%, #eee 75%);
+  .el-error button:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .el-error button:focus-visible {
+    outline: 2px solid #a4c2dc;
+    outline-offset: 1px;
+  }
+  .el-skeleton .el-sk-line,
+  .el-skeleton .el-sk-card {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 25%,
+      rgba(255, 255, 255, 0.14) 50%,
+      rgba(255, 255, 255, 0.06) 75%
+    );
     background-size: 200% 100%;
     animation: shimmer 1.2s infinite;
     border-radius: 4px;
   }
-  .sk-title {
+  .el-sk-title {
     height: 14px;
     width: 40%;
     margin-bottom: 8px;
   }
-  .sk-card {
+  .el-sk-card {
     height: 64px;
     margin-bottom: 8px;
   }
@@ -174,6 +227,12 @@
     }
     to {
       background-position: -200% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-skeleton .el-sk-line,
+    .el-skeleton .el-sk-card {
+      animation: none;
     }
   }
 </style>

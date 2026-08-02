@@ -12,6 +12,12 @@ const config: ExternalPluginConfig = {
     desktopUI: 'rhpane',
     mobileUI: 'fullscreen',
     routerPath: '/epiclight/:lat?/:lon?',
+    // Required so map clicks are routed to the opened plugin (singleclick.d.ts:
+    // "Plugin will get singleclick events ONLY if they are properly configured").
+    listenToSingleclick: true,
+    // Allows opening the plugin from the map's right-click context menu with a
+    // LatLon payload (probe B showed onopen params undefined without it).
+    addToContextmenu: true,
     private: true,
 };
 
