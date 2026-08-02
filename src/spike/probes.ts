@@ -400,3 +400,144 @@ export const runProbeC = async (): Promise<string> => {
     console.log(`[spike probe C] report:\n${report}`);
     return report;
 };
+
+// ---------------------------------------------------------------------------
+// Probe A2 — round-2 data-access discovery (follow-up to task 1.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Probe A found NO plugin-data-loader via known paths. Round 2 hunts for the
+ * current sanctioned point-data path using findings from the devtools types:
+ *  - `@windy/fetchNodeForecast` exports getPointForecastData(model, { lat, lon, step, days, source })
+ *  - `@windy/interpolator` exports getLatLonInterpolator()
+ *  - W.dataSpecifications exists (seen in round 1)
+ * Devtools rewrite `import ... from '@windy/x'` → `W.x`, so if these modules
+ * are exposed to plugins they must appear as W keys — dump them all.
+ */
+export const runProbeA2 = async (): Promise<string> => {
+    const log: string[] = [
+        `PROBE A2 — data-access discovery round 2 @ ${new Date().toISOString()}`,
+        '',
+    ];
+    const W = typeof window !== 'undefined' ? window.W : undefined;
+    if (!W) {
+        log.push('✗ global `W` not found — aborting.');
+        return log.join('\n');
+    }
+
+    log.push('-- 1) ALL W keys --');
+    const wKeys = Object.keys(W).sort();
+    log.push(`(${wKeys.length} keys)`);
+    log.push(wKeys.join(', '));
+
+    log.push('', '-- 2) W.dataSpecifications shape --');
+    try {
+        log.push(describeShape(W.dataSpecifications, 3));
+    } catch (err) {
+        log.push(`✗ failed: ${errText(err)}`);
+    }
+
+    log.push('', '-- 3) candidate modules as W keys --');
+    const candidates = [
+        'fetchNodeForecast',
+        'fetchForecastHosts',
+        'interpolator',
+        'tileInterpolator',
+        'picker',
+        'map',
+        'broadcast',
+        'plugins',
+        'dataLoader',
+    ];
+    for (const id of candidates) {
+        try {
+            const mod = W[id];
+            if (mod === undefined || mod === null) {
+                log.push(`✗ W.${id} → ${String(mod)}`);
+            } else if (typeof mod === 'object') {
+                log.push(`✓ W.${id} → object keys: ${Object.keys(mod).join(', ') || '(none)'}`);
+            } else {
+                log.push(`✓ W.${id} → ${typeof mod}`);
+            }
+        } catch (err) {
+            log.push(`✗ W.${id} threw ${errText(err)}`);
+        }
+    }
+
+    log.push('', '-- 4) W.require candidates --');
+    if (typeof W.require !== 'function') {
+        log.push(`W.require is not a function (${typeof W.require}) — skipping.`);
+    } else {
+        for (const id of [
+            'fetchNodeForecast',
+            'fetchForecastHosts',
+            'interpolator',
+            'plugin-data-loader',
+            'plugins/plugin-data-loader',
+            'pluginDataLoader',
+        ]) {
+            try {
+                const mod = W.require(id);
+                log.push(`${mod ? '✓' : '✗'} W.require('${id}') → ${mod ? typeof mod : String(mod)}`);
+            } catch (err) {
+                log.push(`✗ W.require('${id}') threw ${errText(err)}`);
+            }
+        }
+    }
+
+    log.push('', '-- 5) getPointForecastData (the node-forecast path) --');
+    const fetchNodeForecast = W.fetchNodeForecast as
+        | { getPointForecastData?: (...args: unknown[]) => Promise<unknown> }
+        | undefined;
+    const getPointForecastData = fetchNodeForecast?.getPointForecastData;
+    if (typeof getPointForecastData !== 'function') {
+        log.push('✗ W.fetchNodeForecast.getPointForecastData not available.');
+    } else {
+        for (const model of ['gfs', 'iconEu'] as const) {
+            log.push('', `-- getPointForecastData('${model}', { lat, lon, step: 1, days: 5, source: 'detail' }) --`);
+            try {
+                const result = await getPointForecastData(model, {
+                    ...PROBE_POINT,
+                    step: 1,
+                    days: 5,
+                    source: 'detail',
+                });
+                console.log(`[spike probe A2] ${model} FULL result:`, result);
+                log.push(`shape: ${describeShape(result, 4)}`);
+                log.push('payload dump (truncated; FULL object in console):');
+                log.push(safeStringify(result));
+            } catch (err) {
+                console.warn(`[spike probe A2] ${model} failed:`, err);
+                log.push(`✗ ${model} failed: ${errText(err)}`);
+            }
+        }
+    }
+
+    log.push('', '-- 6) fallback: getLatLonInterpolator --');
+    const interpolator = W.interpolator as
+        | { getLatLonInterpolator?: () => Promise<unknown> }
+        | undefined;
+    if (typeof interpolator?.getLatLonInterpolator !== 'function') {
+        log.push('✗ W.interpolator.getLatLonInterpolator not available.');
+    } else {
+        try {
+            const fun = (await interpolator.getLatLonInterpolator()) as
+                | ((coords: { lat: number; lon: number }) => unknown)
+                | null;
+            if (!fun) {
+                log.push('✗ resolved to null (no suitable renderer for current map view).');
+            } else {
+                const value = fun(PROBE_POINT);
+                console.log('[spike probe A2] interpolated value:', value);
+                log.push(`✓ interpolator works at probe point; value shape: ${describeShape(value, 3)}`);
+                log.push(safeStringify(value, 2000));
+            }
+        } catch (err) {
+            log.push(`✗ interpolator failed: ${errText(err)}`);
+        }
+    }
+
+    const report = log.join('\n');
+    console.log(`[spike probe A2] report:\n${report}`);
+    return report;
+};

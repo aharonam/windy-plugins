@@ -15,7 +15,11 @@
         <button type="button" on:click={runA} disabled={busyA}>
             {busyA ? 'Running probe A…' : 'Run probe A (gfs + iconEu)'}
         </button>
+        <button type="button" on:click={runA2} disabled={busyA2}>
+            {busyA2 ? 'Running probe A2…' : 'Run probe A2 (round-2 discovery)'}
+        </button>
         <pre class="spike-output">{outputA}</pre>
+        <pre class="spike-output">{outputA2}</pre>
     </div>
 
     <div class="spike-probe">
@@ -29,6 +33,7 @@
             {busyB3 ? 'Setting…' : 'Set timestamp +1h (moves map time!)'}
         </button>
         <pre class="spike-output">{outputB}</pre>
+        <pre class="spike-output">{outputB3}</pre>
     </div>
 
     <div class="spike-probe">
@@ -47,12 +52,15 @@
 </section>
 
 <script lang="ts">
-    import { runProbeA, runProbeB, runProbeC, runProbeStoreTimestamp } from './probes';
+    import { runProbeA, runProbeA2, runProbeB, runProbeC, runProbeStoreTimestamp } from './probes';
 
     let outputA = 'not run yet';
+    let outputA2 = 'not run yet';
     let outputB = 'not run yet';
+    let outputB3 = 'not run yet';
     let outputC = 'not run yet';
     let busyA = false;
+    let busyA2 = false;
     let busyB3 = false;
     let busyC = false;
     let copyStatus = '';
@@ -74,13 +82,20 @@
         busyA = false;
     };
 
+    const runA2 = async () => {
+        busyA2 = true;
+        outputA2 = 'running…';
+        outputA2 = await guard(runProbeA2);
+        busyA2 = false;
+    };
+
     const runB = async () => {
         outputB = await guard(runProbeB);
     };
 
     const runB3 = async () => {
         busyB3 = true;
-        outputB = await guard(runProbeStoreTimestamp);
+        outputB3 = await guard(runProbeStoreTimestamp);
         busyB3 = false;
     };
 
@@ -98,8 +113,14 @@
             '--- PROBE A (task 1.2) ---',
             outputA,
             '',
+            '--- PROBE A2 (round-2 discovery) ---',
+            outputA2,
+            '',
             '--- PROBE B (task 1.3) ---',
             outputB,
+            '',
+            '--- PROBE B3 (timestamp set) ---',
+            outputB3,
             '',
             '--- PROBE C (task 1.4) ---',
             outputC,
