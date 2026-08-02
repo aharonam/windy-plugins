@@ -53,7 +53,7 @@
       <span class="el-key"><span class="el-sw el-low"></span>Low</span>
       <span class="el-key"><span class="el-sw el-mid"></span>Mid</span>
       <span class="el-key"><span class="el-sw el-high"></span>High</span>
-      cloud per 3h step
+      cloud cover per 3 h step
     </div>
     {#each $panelState.days as day (day.date.toISOString())}
       <article class="el-day-card">
@@ -64,7 +64,11 @@
           <p class="el-sun el-polar">No sunset on this date</p>
         {/if}
         <p class="el-summary">{summary(day)}</p>
-        <div class="el-cloud-strip" aria-label="Cloud cover per 3-hour step (low/mid/high)">
+        <div
+          class="el-cloud-strip"
+          role="img"
+          aria-label="Cloud cover per 3-hour step; each bar stacks low cloud at the bottom, mid in the middle, high on top"
+        >
           {#each day.samples as s (s.time.toISOString())}
             <div class="el-step" title={stepTitle(s)}>
               <div class="el-seg el-high" style:height={seg(s.cloudLayers.high)}></div>
@@ -128,18 +132,19 @@
     background: #d7e5f2;
   }
   .el-day-card {
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.05);
-    padding: 8px 10px;
-    margin-bottom: 8px;
+    padding: 10px 12px 12px;
+    margin-bottom: 10px;
   }
   .el-day-card h3 {
-    margin: 0 0 4px;
+    margin: 0 0 5px;
     font-size: 13px;
+    font-weight: 600;
   }
   .el-sun {
-    margin: 0 0 4px;
+    margin: 0 0 5px;
     font-size: 12px;
     color: #b7bdc4;
   }
@@ -147,27 +152,29 @@
     font-style: italic;
   }
   .el-summary {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-size: 12px;
     color: #dde1e5;
   }
   .el-cloud-strip {
     display: flex;
-    gap: 2px;
+    gap: 3px;
     align-items: flex-end;
-    height: 30px;
+    height: 36px;
   }
   .el-step {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    width: 12px;
+    flex: 1;
+    min-width: 0;
+    /* Partial days (first/last) have few samples: cap the bar width so a
+       single step doesn't stretch into a full-width block. */
+    max-width: 44px;
     height: 100%;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 3px;
     overflow: hidden;
-    box-sizing: border-box;
   }
   .el-seg {
     width: 100%;
@@ -218,8 +225,9 @@
     margin-bottom: 8px;
   }
   .el-sk-card {
-    height: 64px;
-    margin-bottom: 8px;
+    height: 112px;
+    margin-bottom: 10px;
+    border-radius: 6px;
   }
   @keyframes shimmer {
     from {
