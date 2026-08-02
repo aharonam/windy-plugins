@@ -1,4 +1,4 @@
 node_modules/
 dist/
 .DS_Store
-src/data/windy-api-key.ts
+.env

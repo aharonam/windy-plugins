@@ -184,7 +184,7 @@ async function requestModel(lat: number, lon: number, model: Model): Promise<Poi
  * (AC-F001-02).
  */
 export async function fetchPointForecast(lat: number, lon: number): Promise<PointForecastSample[]> {
-  if (!POINT_FORECAST_API_KEY) {
+  if (!POINT_FORECAST_API_KEY || POINT_FORECAST_API_KEY === '__POINT_FORECAST_API_KEY__') {
     console.warn('EpicLight: no Point Forecast API key configured — skipping request (see README).');
     return [];
   }

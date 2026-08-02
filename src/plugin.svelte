@@ -16,6 +16,7 @@
     import { onDestroy, onMount } from 'svelte';
 
     import config from './pluginConfig';
+    import { POINT_FORECAST_API_KEY } from './data/windy-api-key';
     // SPIKE ONLY — remove after Phase 1 (see plan Phase 1)
     import SpikeProbes from './spike/SpikeProbes.svelte';
     import { setOnOpenParams } from './spike/probes';
@@ -32,7 +33,12 @@
     };
 
     onMount(() => {
-        // Plugin mounted.
+        // Developer-mode diagnostic: confirms the build-time key injection worked.
+        const keySet =
+            POINT_FORECAST_API_KEY && POINT_FORECAST_API_KEY !== '__POINT_FORECAST_API_KEY__';
+        console.log(
+            `EpicLight: Point Forecast API key ${keySet ? 'configured' : 'NOT configured (see README)'}`,
+        );
     });
 
     onDestroy(() => {

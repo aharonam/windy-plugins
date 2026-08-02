@@ -52,7 +52,7 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 - Built as an **official Windy plugin** on Windy's public plugin API.
 - Client-side JavaScript; stateless apart from local storage for favorites and settings.
 - Uses Windy's model data layers where available; falls back to documented point-forecast endpoints if needed.
-- Forecast data comes from the **Windy Point Forecast API v2**. To run locally, copy `src/data/windy-api-key.example.ts` to `src/data/windy-api-key.ts` (gitignored) and paste your Point Forecast API key from [api.windy.com](https://api.windy.com).
+- Forecast data comes from the **Windy Point Forecast API v2**. To run locally, provision a Point Forecast API key at [api.windy.com](https://api.windy.com) and either `export POINT_FORECAST_API_KEY=...` in your shell or copy `.env.example` to `.env` (gitignored) and paste it there — the key is injected into the bundle at build time (see `rollup.config.js`) and never lives in a tracked file. Restart `npm start` after changing it.
 - Sun/moon ephemeris computed client-side.
 - Aurora KP data sourced from a public provider such as NOAA SWPC.
 
