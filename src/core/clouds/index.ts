@@ -8,6 +8,24 @@ export interface CloudLayers {
 
 export type CloudLayerName = 'low' | 'mid' | 'high' | 'total';
 
+/**
+ * Approximate total cloud cover from the low/mid/high layers using the
+ * standard random-overlap formula: total = 100 * (1 - Π(1 - cᵢ/100)).
+ * NOTE: this is an approximation — the Point Forecast API provides no
+ * total cloud parameter (see spike report §2). Rounded to 1 decimal.
+ * Returns null when all three layers are null.
+ */
+export function deriveTotalCloud(
+  low: number | null,
+  mid: number | null,
+  high: number | null,
+): number | null {
+  const layers = [low, mid, high].filter((c): c is number => c !== null);
+  if (layers.length === 0) return null;
+  const clear = layers.reduce((acc, c) => acc * (1 - c / 100), 1);
+  return Math.round((100 * (1 - clear)) * 10) / 10;
+}
+
 export interface LayerDescription {
   layer: CloudLayerName;
   percent: number | null;

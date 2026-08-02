@@ -52,6 +52,7 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 - Built as an **official Windy plugin** on Windy's public plugin API.
 - Client-side JavaScript; stateless apart from local storage for favorites and settings.
 - Uses Windy's model data layers where available; falls back to documented point-forecast endpoints if needed.
+- Forecast data comes from the **Windy Point Forecast API v2**. To run locally, provision a Point Forecast API key at [api.windy.com](https://api.windy.com) and either `export POINT_FORECAST_API_KEY=...` in your shell or copy `.env.example` to `.env` (gitignored) and paste it there — the key is injected into the bundle at build time (see `rollup.config.js`) and never lives in a tracked file. Restart `npm start` after changing it.
 - Sun/moon ephemeris computed client-side.
 - Aurora KP data sourced from a public provider such as NOAA SWPC.
 
@@ -61,10 +62,10 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 
 ```
 .
-├── plugin.json                 # Windy plugin manifest
-├── esbuild.config.mjs          # Bundles src/plugin.svelte → dist/plugin.js
+├── rollup.config.js            # Official Windy toolchain (rollup + @windycom/plugin-devtools)
 ├── src/
 │   ├── plugin.svelte           # Plugin entry (Windy lifecycle hooks)
+│   ├── pluginConfig.ts         # Windy plugin manifest (ExternalPluginConfig)
 │   ├── core/                   # Pure, tested domain logic (no Windy/DOM imports)
 │   │   ├── ephemeris/          # Sun/moon events, golden/blue hour, azimuths (F-002)
 │   │   ├── clouds/             # Cloud layer interpretation + labels (F-003)
@@ -74,7 +75,6 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 │   ├── data/                   # Adapters: Windy fields, KP feed, favorites storage
 │   ├── ui/                     # Svelte panel components (F-001…F-006)
 │   └── overlays/               # Map overlay stubs (F-010, F-012, v2.0)
-├── types/windy.d.ts            # Ambient Windy plugin API types
 ├── tests/                      # Vitest unit tests for src/core + storage
 └── docs/                       # PRD, design specs, implementation plans
 ```
@@ -83,7 +83,13 @@ Out of scope for this release: tide forecasting, in-app community/photo sharing,
 
 ## Status
 
-The project is **scaffolded**: build toolchain, tested core modules (ephemeris,
+The project is **scaffolded**: official Windy plugin toolchain
+(`@windycom/plugin-devtools` + rollup), tested core modules (ephemeris,
 clouds, fog, Epic Score), adapter stubs, and UI skeletons are in place. Next up
 is the Windy API spike (PRD §8 open questions), then v1.0 feature implementation.
-Run `npm install && npm run build && npm test` to verify the scaffold.
+
+- `npm start` — dev loop: compiles and serves the plugin at
+  `https://localhost:9999/plugin.js`; load it at
+  [windy.com/developer-mode](https://www.windy.com/developer-mode).
+- `npm run build` — production build into `dist/` (`plugin.js`, `plugin.min.js`).
+- `npm run typecheck && npm test` — verify the scaffold.
