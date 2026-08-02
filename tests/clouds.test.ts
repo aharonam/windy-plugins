@@ -1,5 +1,29 @@
 import { describe, it, expect } from 'vitest';
-import { describeLayers } from '../src/core/clouds';
+import { describeLayers, deriveTotalCloud } from '../src/core/clouds';
+
+describe('deriveTotalCloud', () => {
+  it('returns null when all layers are null', () => {
+    expect(deriveTotalCloud(null, null, null)).toBeNull();
+  });
+
+  it('applies the overlap approximation (50/50/0 → 75)', () => {
+    expect(deriveTotalCloud(50, 50, 0)).toBe(75);
+  });
+
+  it('passes through a single provided layer', () => {
+    expect(deriveTotalCloud(40, null, null)).toBe(40);
+    expect(deriveTotalCloud(null, 63.4, null)).toBe(63.4);
+  });
+
+  it('combines three layers and rounds to 1 decimal', () => {
+    // 100 * (1 - 0.45 * 0.6 * 0.9) = 75.7
+    expect(deriveTotalCloud(55, 40, 10)).toBe(75.7);
+  });
+
+  it('saturates at 100 when any layer is 100', () => {
+    expect(deriveTotalCloud(100, 20, 30)).toBe(100);
+  });
+});
 
 describe('describeLayers', () => {
   it('returns low/mid/high/total entries with percentages', () => {
