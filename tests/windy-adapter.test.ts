@@ -44,6 +44,13 @@ async function requestBody(fetchFn: ReturnType<typeof vi.fn>): Promise<Record<st
   return JSON.parse(init.body as string) as Record<string, unknown>;
 }
 
+/** Unwrap the result, asserting the request succeeded. */
+async function fetchSamples(lat: number, lon: number) {
+  const result = await fetchPointForecast(lat, lon);
+  expect(result).not.toBeNull();
+  return result!.samples;
+}
+
 beforeEach(() => {
   _clearCacheForTests();
   keyState.value = 'test-key';
@@ -57,7 +64,7 @@ afterEach(() => {
 describe('fetchPointForecast — mapping', () => {
   it('maps iconEu payload fields with unit conversions', async () => {
     fetchMock();
-    const samples = await fetchPointForecast(48.1, 11.6); // Munich — iconEu
+    const samples = await fetchSamples(48.1, 11.6); // Munich — iconEu
 
     expect(samples).toHaveLength(6);
     const s = samples[0];
@@ -78,7 +85,7 @@ describe('fetchPointForecast — mapping', () => {
 
   it('derives total cloud via the overlap approximation', async () => {
     fetchMock();
-    const samples = await fetchPointForecast(48.1, 11.6);
+    const samples = await fetchSamples(48.1, 11.6);
     // Step 2: 38.48 / 4.46 / 0 → 100*(1−0.6152*0.9554*1) = 41.2
     expect(samples[2].cloudLayers).toEqual({ low: 38.5, mid: 4.5, high: 0, total: 41.2 });
     expect(samples[0].cloudLayers.total).toBe(55.2); // 55.15 / 0 / 0
@@ -93,7 +100,7 @@ describe('fetchPointForecast — mapping', () => {
       (payload[key] as (number | null)[])[5] = null;
     }
     fetchMock(payload);
-    const samples = await fetchPointForecast(48.1, 11.6);
+    const samples = await fetchSamples(48.1, 11.6);
 
     expect(samples).toHaveLength(5);
     expect(samples[0].humidity).toBeNull();
@@ -101,7 +108,7 @@ describe('fetchPointForecast — mapping', () => {
 
   it('maps gfs payload with visibility/cbase null and coarse humidity flag', async () => {
     fetchMock(gfsFixture());
-    const samples = await fetchPointForecast(40.7, -74); // New York — gfs
+    const samples = await fetchSamples(40.7, -74); // New York — gfs
 
     const s = samples[0];
     expect(s.visibilityKm).toBeNull();
@@ -115,10 +122,11 @@ describe('fetchPointForecast — mapping', () => {
 describe('fetchPointForecast — model selection', () => {
   it('requests iconEu params (incl. visibility/cbase) for a Europe point', async () => {
     const fn = fetchMock();
-    await fetchPointForecast(48.1, 11.6);
+    const result = await fetchPointForecast(48.1, 11.6);
     const body = await requestBody(fn);
 
     expect(body.model).toBe('iconEu');
+    expect(result?.model).toBe('iconEu');
     expect(body.levels).toEqual(['surface']);
     expect(body.key).toBe('test-key');
     const params = body.parameters as string[];
@@ -129,10 +137,11 @@ describe('fetchPointForecast — model selection', () => {
 
   it('requests gfs params (no visibility/cbase) outside Europe', async () => {
     const fn = fetchMock(gfsFixture());
-    await fetchPointForecast(40.7, -74);
+    const result = await fetchPointForecast(40.7, -74);
     const body = await requestBody(fn);
 
     expect(body.model).toBe('gfs');
+    expect(result?.model).toBe('gfs');
     const params = body.parameters as string[];
     expect(params).not.toContain('visibility');
     expect(params).not.toContain('cbase');
@@ -149,25 +158,27 @@ describe('fetchPointForecast — fallback and failure', () => {
     vi.stubGlobal('fetch', fn);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const samples = await fetchPointForecast(48.1, 11.6);
+    const result = await fetchPointForecast(48.1, 11.6);
+    expect(result).not.toBeNull();
     expect(fn).toHaveBeenCalledTimes(2);
     const [, secondInit] = fn.mock.calls[1] as [string, RequestInit];
     expect(JSON.parse(secondInit.body as string).model).toBe('gfs');
-    expect(samples).toHaveLength(6);
-    expect(samples[0].humidityResolutionCoarse).toBe(true);
+    expect(result!.model).toBe('gfs'); // label reflects the serving model
+    expect(result!.samples).toHaveLength(6);
+    expect(result!.samples[0].humidityResolutionCoarse).toBe(true);
     expect(warn).toHaveBeenCalled();
   });
 
-  it('returns [] when both iconEu and gfs fail', async () => {
+  it('returns null when both iconEu and gfs fail', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(fetchPointForecast(48.1, 11.6)).resolves.toEqual([]);
+    await expect(fetchPointForecast(48.1, 11.6)).resolves.toBeNull();
   });
 
-  it('returns [] when a gfs request fails (no further fallback)', async () => {
+  it('returns null when a gfs request fails (no further fallback)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('oops', { status: 500 })));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(fetchPointForecast(40.7, -74)).resolves.toEqual([]);
+    await expect(fetchPointForecast(40.7, -74)).resolves.toBeNull();
   });
 });
 
@@ -204,11 +215,11 @@ describe('fetchPointForecast — cache', () => {
 });
 
 describe('fetchPointForecast — API key', () => {
-  it('returns [] without fetching when the key is empty', async () => {
+  it('returns null without fetching when the key is empty', async () => {
     keyState.value = '';
     const fn = fetchMock();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(fetchPointForecast(48.1, 11.6)).resolves.toEqual([]);
+    await expect(fetchPointForecast(48.1, 11.6)).resolves.toBeNull();
     expect(fn).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalled();
   });

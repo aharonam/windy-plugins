@@ -25,7 +25,16 @@ export interface PointForecastSample {
   humidityResolutionCoarse: boolean;
 }
 
-type Model = 'gfs' | 'iconEu';
+export type ForecastModel = 'gfs' | 'iconEu';
+
+type Model = ForecastModel;
+
+/** Successful point-forecast response: the samples plus the model that served them. */
+export interface PointForecastResult {
+  samples: PointForecastSample[];
+  /** The model that actually served the data (after any fallback), for UI labeling. */
+  model: ForecastModel;
+}
 
 // Per-model parameter sets (spike report §2): requesting an unsupported
 // parameter fails the whole request with 400. gfs has NO visibility/cbase;
@@ -73,7 +82,7 @@ const CACHE_TTL_MS = 30 * 60 * 1000;
 
 // In-memory cache keyed by coords rounded to 2dp (the API rounds server-side
 // anyway) plus model — spike report "rate-limit discipline" open item.
-const cache = new Map<string, { samples: PointForecastSample[]; fetchedAt: number }>();
+const cache = new Map<string, { result: PointForecastResult; fetchedAt: number }>();
 
 export function _clearCacheForTests(): void {
   cache.clear();
@@ -145,11 +154,11 @@ function mapPayload(payload: Payload, model: Model): PointForecastSample[] {
   return samples;
 }
 
-async function requestModel(lat: number, lon: number, model: Model): Promise<PointForecastSample[]> {
+async function requestModel(lat: number, lon: number, model: Model): Promise<PointForecastResult> {
   const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)},${model}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
-    return hit.samples;
+    return hit.result;
   }
 
   const res = await fetch(API_URL, {
@@ -171,22 +180,26 @@ async function requestModel(lat: number, lon: number, model: Model): Promise<Poi
   if (!Array.isArray(payload.ts)) {
     throw new Error('Point Forecast API payload missing ts array');
   }
-  const samples = mapPayload(payload, model);
-  cache.set(cacheKey, { samples, fetchedAt: Date.now() });
-  return samples;
+  const result: PointForecastResult = { samples: mapPayload(payload, model), model };
+  cache.set(cacheKey, { result, fetchedAt: Date.now() });
+  return result;
 }
 
 /**
  * Fetch the point forecast for a map click. Prefers iconEu inside its rough
  * coverage bbox (25–72°N, −12–45°E), else gfs; falls back to gfs once when
- * the preferred model's request fails. Never throws — returns [] on total
+ * the preferred model's request fails. Never throws — returns null on total
  * failure so the panel shows its "Forecast data unavailable" state
- * (AC-F001-02).
+ * (AC-F001-02). The returned `model` names the model that actually served
+ * the data (after fallback), for the panel's model label.
  */
-export async function fetchPointForecast(lat: number, lon: number): Promise<PointForecastSample[]> {
+export async function fetchPointForecast(
+  lat: number,
+  lon: number,
+): Promise<PointForecastResult | null> {
   if (!POINT_FORECAST_API_KEY || POINT_FORECAST_API_KEY === '__POINT_FORECAST_API_KEY__') {
     console.warn('EpicLight: no Point Forecast API key configured — skipping request (see README).');
-    return [];
+    return null;
   }
 
   const preferred: Model = insideIconEuCoverage(lat, lon) ? 'iconEu' : 'gfs';
@@ -195,14 +208,14 @@ export async function fetchPointForecast(lat: number, lon: number): Promise<Poin
   } catch (err) {
     if (preferred === 'gfs') {
       console.warn('EpicLight: gfs point forecast failed:', err);
-      return [];
+      return null;
     }
     console.warn(`EpicLight: iconEu point forecast failed (${String(err)}); falling back to gfs.`);
     try {
       return await requestModel(lat, lon, 'gfs');
     } catch (fallbackErr) {
       console.warn('EpicLight: gfs fallback failed:', fallbackErr);
-      return [];
+      return null;
     }
   }
 }
