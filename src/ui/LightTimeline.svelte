@@ -6,11 +6,10 @@
 </script>
 
 <div class="light-timeline">
-  {#if light?.sunrise}
-    <span>Sunrise {light.sunrise.toLocaleTimeString()}</span>
-    <span>Sunset {light.sunset?.toLocaleTimeString()}</span>
-  {:else if light}
-    <span>No sunset on this date</span>
+  {#if light}
+    <!-- Each event renders independently: a missing sunset must not hide sunrise. -->
+    <span>Sunrise {light.sunrise ? light.sunrise.toLocaleTimeString() : '—'}</span>
+    <span>Sunset {light.sunset ? light.sunset.toLocaleTimeString() : '—'}</span>
   {:else}
     <span>Timeline — select a location</span>
   {/if}
